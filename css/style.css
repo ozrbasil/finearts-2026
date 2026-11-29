@@ -144,8 +144,11 @@ footer{background:transparent;color:#000;text-align:center;font-size:13px;paddin
 }
 
 /* ---------- Moving PNG strip (side-scrolling) ---------- */
-.sl-d,.sl-m{overflow:hidden;border-radius:22px}
+.sl-d,.sl-m{overflow:hidden;border-radius:22px;cursor:grab;touch-action:pan-y;user-select:none;-webkit-user-select:none}
+.sl-d:active,.sl-m:active{cursor:grabbing}
 .sl-t{display:flex;width:max-content;height:100%;animation:slSlide var(--d,20s) linear infinite}
+/* paused by a tap, or while the strip is being dragged */
+.sl-p .sl-t,.sl-drag .sl-t{animation-play-state:paused}
 .sl-t img{height:100%;width:auto;flex:none;margin-right:14px;user-select:none;-webkit-user-drag:none}
 @keyframes slSlide{to{transform:translateX(-50%)}}
 .sl-d{display:none}
