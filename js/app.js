@@ -875,3 +875,43 @@ function render(){const [r,q]=(location.hash.slice(1)||"home").split("?");if(r!=
 $("#app").innerHTML=!LOADED&&r!=="admin"&&r!=="brochure"?'<div class="card mu">Loading…</div>':r==="result"?result(q):r==="gallery"?`<h2>Festival Gallery</h2>${gal()}<p>${morePhotos()}</p>`:r==="about"?about():r==="brochure"?brochure():r==="schedule"?schedule():r==="admin"?(admin?adminPanel():login()):home();
 if(LOADED&&(r==="home"||!r)){fill();tick();tmr=setInterval(tick,1000)}if(window.LK!==location.hash){window.scrollTo(0,0);window.LK=location.hash}fx();bar();if(r==="brochure")bkUI();reveal(r);if(r==="admin")noSpell()}
 addEventListener("hashchange",render);[0,1,2].forEach(loadBg);loadLogo();const rs=()=>{try{const sc=sessionStorage.getItem("sc");if(sc){sessionStorage.removeItem("sc");window.scrollTo(0,+sc)}}catch(e){}};if(REMOTE){try{const hs=sessionStorage.getItem("hs");if(hs&&!location.hash)location.hash=hs;sessionStorage.removeItem("hs")}catch(e){}}render();loadData(true);setInterval(()=>loadData(false),8000);document.addEventListener("visibilitychange",()=>{if(!document.hidden)loadData(false)});setTimeout(rs,300);if(document.fonts)Promise.all(["300","400","600","700","800"].map(w=>document.fonts.load(w+" 20px Sora"))).then(render).catch(()=>{});
+
+/* ===== Moving PNG strip: tap to pause / resume, swipe sideways to move it by hand ===== */
+(function(){
+  let G=null;
+  const boxOf=el=>(el&&el.closest)?el.closest(".sl-d,.sl-m"):null;
+  const offsetOf=t=>parseFloat(String(t.style.translate||"0px").split(/\s+/)[0])||0;
+  document.addEventListener("pointerdown",e=>{
+    if(e.button>0)return;
+    const box=boxOf(e.target),t=box&&box.querySelector(".sl-t");
+    if(!t)return;
+    G={box,t,pid:e.pointerId,x0:e.clientX,y0:e.clientY,o0:offsetOf(t),moved:false};
+  });
+  document.addEventListener("pointermove",e=>{
+    if(!G||e.pointerId!==G.pid)return;
+    const dx=e.clientX-G.x0,dy=e.clientY-G.y0;
+    if(!G.moved){
+      if(Math.abs(dx)<6&&Math.abs(dy)<6)return;
+      if(Math.abs(dy)>Math.abs(dx)){G=null;return} // vertical = normal page scroll
+      G.moved=true;
+      G.box.classList.add("sl-drag");
+      try{G.box.setPointerCapture(G.pid)}catch(_){}
+    }
+    const half=(G.t.scrollWidth/2)||1;
+    let x=G.o0+dx;
+    while(x>0)x-=half;      // keep the offset inside one loop so it wraps seamlessly
+    while(x<-half)x+=half;
+    G.t.style.translate=x+"px 0";
+    e.preventDefault();
+  },{passive:false});
+  document.addEventListener("pointerup",e=>{
+    if(!G||e.pointerId!==G.pid)return;
+    const g=G;G=null;
+    g.box.classList.remove("sl-drag");
+    if(!g.moved)g.box.classList.toggle("sl-p"); // a plain tap pauses / resumes
+  });
+  document.addEventListener("pointercancel",e=>{
+    if(!G||e.pointerId!==G.pid)return;
+    G.box.classList.remove("sl-drag");G=null;
+  });
+})();
