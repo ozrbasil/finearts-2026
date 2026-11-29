@@ -39,9 +39,43 @@ function syncNavm(){injectNavCss();let p=document.getElementById("navm");if(!p){
 document.addEventListener("click",e=>{if(NAVO&&!e.target.closest("#navm,.nav-dots"))navClose()});
 function houseList(){const s=standings().filter(x=>x.p>=1);if(!s.length)return'<div class="card mu">No team points yet.</div>';const m=Math.max(1,...s.map(x=>x.p));return s.map((h,i)=>`<div class="card"><div class="house"><div class="r">${i+1}</div><div class="n">${esc(h.n)}<div class="mu" style="font-size:12px;font-weight:400">${i?"":"Current Lead"}</div></div><div class="p">${h.p} PTS</div></div><div class="bar"><i style="width:${h.p/m*100}%"></i></div></div>`).join("")}
 function tick(){const e=$("#cd");if(!e)return clearInterval(tmr);let d=Math.max(0,new Date(S.date)-Date.now())/1000|0;const v=[d/86400|0,d%86400/3600|0,d%3600/60|0,d%60];e.innerHTML=["Days","Hours","Mins","Secs"].map((l,i)=>`<div><b>${String(v[i]).padStart(2,"0")}</b><span>${l}</span></div>`).join("")}
+/* ===== Countdown (home page, between "VIEW RESULTS" and "Who's Leading?") ===== */
+// S.cd = { on: true/false (show to public), at: "2026-12-02T10:00", label: "" }
+const CD_DEF={on:false,at:"2026-12-02T10:00",label:""};
+const cdCfg=()=>Object.assign({},CD_DEF,S.cd||{});
+function cdParts(left){
+  const d=Math.floor(left/864e5),h=Math.floor(left%864e5/36e5),m=Math.floor(left%36e5/6e4),s=Math.floor(left%6e4/1e3);
+  return {d,h,m,s};
+}
+function cdBlock(){
+  const c=cdCfg();
+  if(!c.on)return "";
+  const t=new Date(c.at).getTime();
+  if(isNaN(t))return "";
+  const v=cdParts(Math.max(0,t-Date.now()));
+  const u=(k,l)=>`<div class="cd-u"><b data-k="${k}">${String(v[k]).padStart(2,"0")}</b><span>${l}</span></div>`;
+  return `<div class="cd-wrap">${c.label?`<div class="cd-lbl">${esc(c.label)}</div>`:""}<div class="cd" data-t="${t}">${u("d","Days")}${u("h","Hours")}${u("m","Min")}${u("s","Sec")}</div><div class="cd-end" hidden>It has started!</div></div>`;
+}
+function cdTick(){
+  document.querySelectorAll(".cd").forEach(el=>{
+    const left=Math.max(0,+el.dataset.t-Date.now()),v=cdParts(left);
+    ["d","h","m","s"].forEach(k=>{const x=el.querySelector(`[data-k="${k}"]`);if(x)x.textContent=String(v[k]).padStart(2,"0")});
+    if(left===0){el.hidden=true;const e=el.parentNode.querySelector(".cd-end");if(e)e.hidden=false}
+  });
+}
+setInterval(cdTick,1000);
+function cdSet(k,v){S.cd=Object.assign({},CD_DEF,S.cd||{});S.cd[k]=v;save();render()}
+function cdCard(){
+  const c=cdCfg();
+  return `<div class="card"><b>Countdown</b> <span class="mu" style="font-size:13px">(shown on the home page between “VIEW RESULTS” and “Who’s Leading?”)</span>
+<div style="margin:10px 0;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button class="btn" onclick="cdSet('on',true)">Show to Public</button><button class="btn d" onclick="cdSet('on',false)">Not show to Public</button><span style="font-size:13px;font-weight:700;color:${c.on?"var(--am)":"var(--mu)"}">${c.on?"● Visible to public":"○ Hidden from public"}</span></div>
+<label class="mu" style="font-size:13px">Date &amp; time (counts down to this)</label><input type="datetime-local" value="${esc(c.at)}" onchange="cdSet('at',this.value)" style="margin:4px 0 10px">
+<label class="mu" style="font-size:13px">Title above the countdown (optional)</label><input value="${esc(c.label||"")}" maxlength="80" placeholder="e.g. Fine Arts 2026 begins in" onchange="cdSet('label',this.value)" style="margin:4px 0 8px">
+<div class="mu" style="font-size:12px">Press “Update site” after changing.</div></div>`;
+}
 function home(){const d=new Date(S.date);return `<div class="hero"><div class="stage" aria-hidden="true"><i class="ly water water1"></i><i class="ly water water2"></i><i class="ly sunglow"></i><i class="ly palm palm1"></i><i class="ly palm palm2"></i><i class="ly palm palm3"></i><i class="ly flk flkA"></i><i class="ly flk flkB1"></i><i class="ly flk flkB2"></i><i class="ly flk flkC"></i><i class="ly hand hand1"></i><i class="ly hand hand2"></i><i class="ly hand hand3"></i><i class="ly hand hand4"></i><i class="ly eye eyeG1"></i><i class="ly eye eyeG2"></i><i class="ly eye eyeM1"></i><i class="ly eye eyeM2"></i><i class="ly glance eyeK"></i>${S.set.logo?`<img class="logo-d" src="${S.set.logo}" alt="Logo">`:""}${slideStrip("sl-d")}</div>${S.set.logo?`<img src="${S.set.logo}" alt="Logo" style="height:110px;max-width:70%;object-fit:contain;display:block;margin:0 auto 14px">`:""}<small>${esc(S.set.tag)}</small>${S.set.titleImg?`<h1 class="himg" role="img" aria-label="${esc(S.set.hero)}" style="--timg:url(${S.set.titleImg});aspect-ratio:${S.set.titleAr||4}"></h1>`:`<h1>${esc(S.set.hero)}</h1>`}<p>${esc(S.set.desc)}</p>
 <div class="meta"><span>📍 ${esc(S.set.venue)}</span></div><a class="btn" href="#result">VIEW RESULTS →</a></div><div class="cta-m"><div class="meta"><span>📍 ${esc(S.set.venue)}</span></div><a class="btn" href="#result">VIEW RESULTS →</a></div>
-
+${cdBlock()}
 ${lbVisible()&&standings().some(x=>x.p>=1)?`<h2>Who's Leading? <span class="tag">LIVE</span></h2>${houseList()}<a class="btn s" href="#result">See all houses & full standings →</a>`:""}
 ${starsBlock()}
 <h2>Find a Result</h2><div class="card"><div class="row"><select id="fp"></select></div><br><button class="btn" onclick="location.hash='result?'+($('#fp').value||'')">GET RESULT →</button></div>
@@ -431,7 +465,7 @@ ${admPg("sched","Schedule","Upload or edit the OFF STAGE and ON STAGE schedules"
 ${admPg("stars","Stars","Choose whether the top participants are shown to the public",starsCard())}
 ${admPg("gal","Gallery","Upload and manage festival photos",galCard())}
 ${admPg("site","Site Settings","Names, logo, marks and data reset",settCard()+markCard()+resetCard())}
-${admPg("upd","Site Updates","Breaking news bar and the moving PNG strip on the home page",newsCard()+slideCard())}
+${admPg("upd","Site Updates","Breaking news bar, countdown and the moving PNG strip on the home page",newsCard()+cdCard()+slideCard())}
 </div></div></div>`}
 
 function ren(i,v){const o=S.houses[i].n;S.houses[i].n=v;S.comps.forEach(c=>c.res.forEach(r=>{if(r.h===o)r.h=v}));S.parts.forEach(p=>{if(p.h===o)p.h=v});save()}
