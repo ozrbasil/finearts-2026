@@ -9,7 +9,7 @@ const UP={};
 const AH=()=>{let p="";try{p=sessionStorage.getItem("apw")||""}catch(e){}return{"x-admin-password":p,"Content-Type":"application/json"}};
 function norm(){S.houses=S.houses||[];S.comps=S.comps||[];S.gallery=S.gallery||[];S.parts=S.parts||[];S.gparts=S.gparts||[];S.tpl=S.tpl||1;S.tplOn=S.tplOn||[true,true,true];S.tplBg=S.tplBg||[null,null,null];S.set={...DEF,...(S.set||{})};Object.keys(OLD).forEach(k=>{if(S.set[k]===OLD[k])S.set[k]=DEF[k]});S.pts=S.pts||[5,3,1];delete S.pass;delete S.ph;S.news=Array.isArray(S.news)?S.news:[];S.slides=Array.isArray(S.slides)?S.slides:[];S.sched=Array.isArray(S.sched)?S.sched:[];S.onsched=Array.isArray(S.onsched)?S.onsched:[]}
 const imgPath=u=>{u=String(u||"");return u.startsWith("data:")?UP[u]:(u.startsWith("/api/img?id=")?u:null)};
-async function dataOut(){const o=JSON.parse(JSON.stringify(S));delete o.pass;delete o.ph;o.v=1;const jobs=[],fix=(v,set)=>{if(v&&String(v).startsWith("data:"))jobs.push([v,set])};o.gallery.forEach((v,i)=>fix(v,n=>o.gallery[i]=n));o.tplBg.forEach((v,i)=>fix(v,n=>o.tplBg[i]=n));fix(o.set.logo,n=>o.set.logo=n);(o.slides||[]).forEach((v,i)=>fix(v,n=>o.slides[i]=n));o.comps.forEach(cp=>fix(cp.poster,n=>cp.poster=n));let k=0;for(const[v,set]of jobs){if(UP[v]){set(UP[v]);continue}toast("Uploading image "+(++k)+"…");const r=await fetch("/api/img",{method:"POST",headers:AH(),body:JSON.stringify({dataUrl:v})});if(r.status===401)throw new Error("wrong password — log in again");if(!r.ok)throw new Error("image upload failed ("+r.status+")");const j=await r.json();UP[v]=j.path;set(j.path)}return o}
+async function dataOut(){const o=JSON.parse(JSON.stringify(S));delete o.pass;delete o.ph;o.v=1;const jobs=[],fix=(v,set)=>{if(v&&String(v).startsWith("data:"))jobs.push([v,set])};o.gallery.forEach((v,i)=>fix(v,n=>o.gallery[i]=n));o.tplBg.forEach((v,i)=>fix(v,n=>o.tplBg[i]=n));fix(o.set.logo,n=>o.set.logo=n);(o.slides||[]).forEach((v,i)=>fix(v,n=>o.slides[i]=n));o.comps.forEach(cp=>fix(cp.poster,n=>cp.poster=n));(o.parts||[]).forEach(p=>fix(p.img,n=>p.img=n));let k=0;for(const[v,set]of jobs){if(UP[v]){set(UP[v]);continue}toast("Uploading image "+(++k)+"…");const r=await fetch("/api/img",{method:"POST",headers:AH(),body:JSON.stringify({dataUrl:v})});if(r.status===401)throw new Error("wrong password — log in again");if(!r.ok)throw new Error("image upload failed ("+r.status+")");const j=await r.json();UP[v]=j.path;set(j.path)}return o}
 async function pubNow(){applyAll();toast("Updating…");try{const o=await dataOut();const r=await fetch("/api/data",{method:"POST",headers:AH(),body:JSON.stringify(o)});if(r.status===401){lock();return toast("Session expired — log in again")}if(!r.ok)throw new Error("server error "+r.status);const j=await r.json();S.upd=j.upd;DIRTY=false;bar();for(const p of PD.splice(0)){try{await fetch(p,{method:"DELETE",headers:AH()})}catch(e){}}toast("Updated — visible on every phone in a few seconds")}catch(e){toast("Could not update: "+((e&&e.message)||e))}}
 async function loadData(first){if(!first&&(admin||DIRTY))return;try{const ac=new AbortController(),tt=setTimeout(()=>ac.abort(),10000);const r=await fetch("/api/data"+(first?"":"?since="+(S.upd||0)),{cache:"no-store",signal:ac.signal});clearTimeout(tt);if(!r.ok)throw new Error("x");const d=await r.json();if(!d.unchanged){S=Object.assign(JSON.parse(JSON.stringify(SEED)),d);norm();[0,1,2].forEach(loadBg);loadLogo();LOADED=true;render()}}catch(e){}if(!LOADED){LOADED=true;render()}}
 const $=s=>document.querySelector(s),esc=t=>String(t).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
@@ -125,7 +125,7 @@ async function gdl(i) {
     toast("Download failed. Check image hosting CORS settings.");
   }
 }
-function impRows(rows){let nw=0,nt=0,nc=0,first=true,old=false,uid=Date.now();rows.forEach(a=>{a=a.map(x=>String(x==null?"":x).trim());const hd=first&&/^(name|participant|student)/i.test(a[0]||"");first=false;if(hd)old=/^(team|house)/i.test(a[1]||"");if(hd||!a[0])return;const kl=old?"":(a[1]||""),tm=old?(a[1]||""):(a[2]||""),cs=a.slice(old?2:3).join("|").split(/[|;,\/]/).map(x=>x.trim()).filter(Boolean);let h=S.houses.find(x=>x.n.toLowerCase()===tm.toLowerCase());if(!h&&tm){h={n:tm,b:0};S.houses.push(h);nt++}let p=S.parts.find(x=>x.n.toLowerCase()===a[0].toLowerCase());if(!p){p={n:a[0],k:kl,h:h?h.n:(S.houses[0]||{}).n||"",comps:[]};S.parts.push(p);nw++}else{if(h)p.h=h.n;if(kl)p.k=kl}cs.forEach(cn=>{let c=S.comps.find(x=>x.name.toLowerCase()===cn.toLowerCase());if(!c){c={id:++uid,cat:"General",type:"Individual",name:cn,res:[]};S.comps.push(c);nc++}if(!p.comps.includes(c.id))p.comps.push(c.id)})});save();render();toast(nw+" new participants, "+nt+" new teams, "+nc+" new competitions")}
+function impRows(rows){let nw=0,nt=0,nc=0,first=true,old=false,uid=Date.now();rows.forEach(a=>{a=a.map(x=>String(x==null?"":x).trim());const hd=first&&/^(name|participant|student)/i.test(a[0]||"");first=false;if(hd)old=/^(team|house)/i.test(a[1]||"");if(hd||!a[0])return;const kl=old?"":(a[1]||""),tm=old?(a[1]||""):(a[2]||""),cs=a.slice(old?2:3).join("|").split(/[|;,\/]/).map(x=>x.trim()).filter(Boolean);let h=S.houses.find(x=>x.n.toLowerCase()===tm.toLowerCase());if(!h&&tm){h={n:tm,b:0};S.houses.push(h);nt++}let p=S.parts.find(x=>x.n.toLowerCase()===a[0].toLowerCase());if(!p){p={n:a[0],k:kl,h:h?h.n:(S.houses[0]||{}).n||"",comps:[],u:Date.now()};S.parts.push(p);nw++}else{if(h)p.h=h.n;if(kl)p.k=kl}cs.forEach(cn=>{let c=S.comps.find(x=>x.name.toLowerCase()===cn.toLowerCase());if(!c){c={id:++uid,cat:"General",type:"Individual",name:cn,res:[]};S.comps.push(c);nc++}if(!p.comps.includes(c.id))p.comps.push(c.id)})});ppClose();save();render();toast(nw+" new participants, "+nt+" new teams, "+nc+" new competitions")}
 function bulk(){const rows=$("#bk").value.split(/\r?\n/).filter(l=>l.trim()).map(l=>l.includes("\t")?l.split("\t"):l.split(","));if(!rows.length)return toast("Paste some rows first");impRows(rows)}
 function bulkFile(f){if(!f)return;if(!window.XLSX)return toast("Spreadsheet reader not loaded (needs internet)");const r=new FileReader();r.onload=()=>{try{const wb=XLSX.read(r.result,{type:"array"});impRows(XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,defval:""}))}catch(e){toast("Could not read that file")}};r.readAsArrayBuffer(f)}
 function sampleRows(){const A=S.houses[0]?S.houses[0].n:"Team A",B=S.houses[1]?S.houses[1].n:"Team B";return[["Ansif P","BCA 2",A,"Qiraath"],["Ansif P","BCA 2",A,"Speech"],["Riyas K","BA 1",B,"Qiraath, Poetry"],["Shafi M","BCom 3",A,"Quiz"]]}
@@ -190,7 +190,7 @@ rs.forEach((r,i)=>{
 
 x.fillStyle=OT;fo(400,24);x.fillText(S.set.posterNote,L,1208);
 return cv}
-function toast(m){let e=$("#ts");if(!e){e=document.createElement("div");e.id="ts";e.style.cssText="position:fixed;left:50%;bottom:28px;transform:translateX(-50%);background:var(--am);color:#333;border:2px solid #333;padding:10px 18px;border-radius:20px;font-weight:700;z-index:30;max-width:90%;text-align:center";document.body.appendChild(e)}e.textContent=m;e.style.bottom="28px";e.style.display="block";clearTimeout(e.t);e.t=setTimeout(()=>e.style.display="none",3000)}
+function toast(m){let e=$("#ts");if(!e){e=document.createElement("div");e.id="ts";e.style.cssText="position:fixed;left:50%;bottom:28px;transform:translateX(-50%);background:var(--am);color:#333;border:2px solid #333;padding:10px 18px;border-radius:20px;font-weight:700;z-index:1200;max-width:90%;text-align:center";document.body.appendChild(e)}e.textContent=m;e.style.bottom="28px";e.style.display="block";clearTimeout(e.t);e.t=setTimeout(()=>e.style.display="none",3000)}
 window.alert=toast;
 // ===== Breaking News (scrolling bar + admin box) =====
 function bnRender(){const el=$("#bn");if(!el)return;const m=(S.news||[]).map(x=>String(x||"").trim()).filter(Boolean);if(!m.length){el.className="";el.innerHTML="";return}const d=Math.max(20,Math.round(m.join(" ").length*.2+12));el.className="on";el.innerHTML='<div class="lb"><i></i>UPDATES</div><div class="vp"><div class="tk" style="--d:'+d+'s">'+m.map(esc).join('<span style="margin:0 28px;opacity:.7">→</span>')+'</div></div>'}
@@ -229,7 +229,7 @@ const lsg=k=>{try{return localStorage.getItem(k)}catch(e){return null}},ssg=k=>{
 async function sha(t){try{const b=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(t));return[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join("")}catch(e){return null}}
 function login(){if(REMOTE&&OWNER===null)return`<h2>Admin</h2><div class="card mu">Checking access…</div>`;if(REMOTE&&!OWNER)return`<h2>Admin</h2><div class="card mu">The admin panel is private. Only the site owner can open it.</div>`;return `<h2>Admin Login</h2><div class="card"><input id="pw" type="password" placeholder="Admin password" onkeydown="if(event.key==='Enter')doLogin()"><br><br><button class="btn" onclick="doLogin()">Login</button></div>`}
 async function doLogin(){const v=$("#pw").value;try{const r=await fetch("/api/data?login=1",{method:"POST",headers:{"x-admin-password":v}});if(r.ok){admin=true;try{sessionStorage.setItem("adm","1");sessionStorage.setItem("apw",v)}catch(e){}render()}else if(r.status===401)toast("Wrong password");else toast("Server not ready — check the database setup")}catch(e){toast("Cannot reach the server")}}
-function lock(){admin=false;try{sessionStorage.removeItem("adm");sessionStorage.removeItem("apw")}catch(e){}render()}
+function lock(){ppClose();admin=false;try{sessionStorage.removeItem("adm");sessionStorage.removeItem("apw")}catch(e){}render()}
 
 let TP=[];function tap5(e){const n=Date.now();TP=TP.filter(t=>n-t<3000);TP.push(n);if(TP.length>=5){TP=[];e.preventDefault();location.hash="admin"}}
 // ===== ADMIN DASHBOARD LAYOUT (sidebar + top bar + one page per menu item) =====
@@ -250,8 +250,8 @@ tpl:'<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/>
 site:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/>'
 };
 const ico=(k,s=18)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${AICO[k]||""}</svg>`;
-const ASEC_MENU=[["dash","Dashboard"],["teams","Teams & Points"],["comp","Competitions"],["part","Participants"],["res","Results"],["tpl","Templates"],["sched","Schedule"],["stars","Stars"],["gal","Gallery"],["site","Site Settings"],["upd","Site Updates"]];
-function admSec(k){ASEC=k;document.querySelectorAll(".ash-page").forEach(p=>p.hidden=p.dataset.p!==k);document.querySelectorAll(".ash-menu button").forEach(b=>b.classList.toggle("on",b.dataset.p===k));window.scrollTo(0,0)}
+const ASEC_MENU=[["dash","Dashboard"],["teams","Teams & Points"],["comp","Competitions"],["part","Participants"],["reg","Registration"],["res","Results"],["tpl","Templates"],["sched","Schedule"],["stars","Stars"],["gal","Gallery"],["site","Site Settings"],["upd","Site Updates"]];
+function admSec(k){ppClose();ASEC=k;document.querySelectorAll(".ash-page").forEach(p=>p.hidden=p.dataset.p!==k);document.querySelectorAll(".ash-menu button").forEach(b=>b.classList.toggle("on",b.dataset.p===k));window.scrollTo(0,0)}
 function admFilter(q){q=(q||"").trim().toLowerCase();document.querySelectorAll(".ash-menu button").forEach(b=>{b.hidden=!!q&&!b.dataset.l.toLowerCase().includes(q)})}
 const admPg=(k,t,sub,h)=>`<section class="ash-page" data-p="${k}"${ASEC===k?"":" hidden"}><h2>${t}</h2><div class="mu ash-sub">${sub}</div>${h}</section>`;
 function admStat(k,label,val,sub){return `<div class="ash-stat"><div class="ash-stat-h"><span>${label}</span><span class="ash-ic">${ico(k,16)}</span></div><b>${val}</b><small>${sub}</small></div>`}
@@ -280,6 +280,32 @@ function admDash(){
 }
 function teamsCard(){const s=S;s.houses=s.houses||[];return `<div class="card"><b>Teams</b> <span class="mu">(manually edit the current total points for each team)</span><div class="tbl"><table><tr><th>TEAM</th><th>CURRENT POINTS</th><th></th></tr>${s.houses.map((h,i)=>`<tr><td><input value="${esc(h.n)}" data-a="hn" data-i="${i}"></td><td><input type="number" min="0" step="1" style="width:110px" value="${standings().find(x=>x.n===h.n)?.p||0}" data-orig="${standings().find(x=>x.n===h.n)?.p||0}" data-a="hc" data-i="${i}" aria-label="Current points for ${esc(h.n)}"></td><td><button class="btn d" onclick="S.houses.splice(${i},1);save();render()">×</button></td></tr>`).join("")}</table></div><div style="margin-top:12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button class="btn" onclick="confirmPoints()">✓ Confirm Team Points</button><span class="mu" style="font-size:12px">Confirm the edited totals before publishing.</span></div><br><br>
 <div class="row"><input id="hn" placeholder="New team name"><button class="btn" onclick="if($('#hn').value){S.houses.push({n:$('#hn').value,b:0});save();render()}">Add team</button></div></div>`}
+/* ===== Bulk add competitions (Excel / CSV or paste): Competition | Type ===== */
+function compBulkCard(){return `<div class="card" style="margin-top:12px"><b>Bulk add competitions</b> <span class="mu">(Excel / CSV or paste)</span><div class="mu" style="font-size:13px;margin:6px 0 10px">Columns: Competition | Type. Type must be Individual or Group. Paste rows from Excel, or upload an .xlsx / .csv file. Competitions whose name already exists are skipped.</div><textarea id="cbk" rows="4" placeholder="Qiraath	Individual"></textarea><br><br><div class="row" style="align-items:center"><button class="btn" onclick="cBulk()">Import pasted rows</button><input type="file" accept=".xlsx,.xls,.csv" onchange="cBulkFile(this.files[0]);this.value=''"></div></div>`}
+function cImport(rows){
+  rows=rows.map(a=>a.map(x=>String(x==null?"":x).trim())).filter(a=>a.some(Boolean));
+  if(rows.length&&/^comp/i.test(rows[0][0]||""))rows.shift();
+  let add=0,bad=0,dup=0,id=Date.now();
+  rows.forEach(a=>{
+    const name=a[0]||"",t=(a[1]||"").toLowerCase();
+    if(!name)return;
+    const type=t==="individual"?"Individual":t==="group"?"Group":"";
+    if(!type){bad++;return}
+    if(S.comps.some(c=>c.name.toLowerCase()===name.toLowerCase())){dup++;return}
+    S.comps.push({id:id++,type,name,res:[]});add++;
+  });
+  if(!add&&!dup&&!bad)return toast("No competitions found");
+  save();render();
+  toast(add+" competitions added"+(dup?", "+dup+" already exist":"")+(bad?", "+bad+" skipped (Type must be Individual or Group)":"")+" — press Update site to publish");
+}
+function cBulk(){cImport(($("#cbk").value||"").split(/\r?\n/).filter(l=>l.trim()).map(l=>l.split(/\t|,/)))}
+function cBulkFile(f){
+  if(!f)return;
+  if(!window.XLSX)return toast("Spreadsheet reader not loaded (needs internet)");
+  const r=new FileReader();
+  r.onload=()=>{try{const wb=XLSX.read(r.result,{type:"array"});cImport(XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,defval:"",raw:false}))}catch(e){toast("Could not read that file")}};
+  r.readAsArrayBuffer(f);
+}
 function addCompCard(){return `<div class="card"><b>Add competition</b><br><br><div class="row"><select id="ct"><option>Individual</option><option>Group</option></select><input id="cn" placeholder="Competition name"><button class="btn" onclick="addC()">Add</button></div></div>`}
 
 // ===== Competitions list (admin): Individual & Group sections, Edit + Delete =====
@@ -314,6 +340,79 @@ function delComp(id){
 function compListCard(){const s=S;s.comps=s.comps||[];return `<div class="card"><b>Competitions & results</b>${s.comps.map(c=>`<div style="margin-top:12px"><input style="width:200px;font-weight:700" value="${esc(c.name)}" data-a="cn" data-i="${c.id}"> <input style="width:130px" value="${(c.pts||[]).join(",")}" placeholder="Marks (default)" title="Custom marks for this competition, e.g. 10,7,5. Blank = default" data-a="cp" data-i="${c.id}"> <select style="width:auto" title="Group competitions are not counted in Stars of Fine Arts" data-a="ct" data-i="${c.id}" onchange="applyAll();save();render()"><option ${c.type==="Group"?"":"selected"}>Individual</option><option ${c.type==="Group"?"selected":""}>Group</option></select> <button class="btn d" style="padding:2px 10px" onclick="cf(this,()=>{S.comps=S.comps.filter(x=>x.id!==${c.id});save();render()})">Delete</button>${c.poster?` <button class="btn s" style="padding:2px 10px" onclick="delete S.comps.find(x=>x.id===${c.id}).poster;save();render()">remove poster</button>`:""}${c.res.map((r,i)=>`<div style="margin-top:6px">${r.pos}. <input style="width:180px" value="${esc(r.name)}" data-a="rn" data-i="${c.id}" data-j="${i}"> • <input style="width:100px" placeholder="Class" value="${esc(resK(r))}" data-a="rk" data-i="${c.id}" data-j="${i}"> • <select style="width:auto" data-a="rh" data-i="${c.id}" data-j="${i}">${hsel(r.h)}</select> <button class="btn d" style="padding:2px 10px" onclick="S.comps.find(x=>x.id===${c.id}).res.splice(${i},1);save();render()">remove</button></div>`).join("")}</div>`).join("")}</div>`}
 function galCard(){const s=S;s.gallery=s.gallery||[];return `<div class="card"><b>Gallery upload</b><br><br><input type="file" accept="image/*" multiple onchange="up(this.files)">${s.gallery.length?`<div class="grid" style="margin-top:12px">${s.gallery.map((g,i)=>`<div><img src="${g}"><button class="btn d" style="width:100%;margin-top:4px" onclick="delG(${i})">Delete</button></div>`).join("")}</div>`:""}</div>`}
 function resetCard(){return `<div class="card"><button class="btn d" onclick="cf(this,()=>{fresh();save();[0,1,2].forEach(loadBg);loadLogo();render()})">Reset all data</button></div>`}
+/* ===== Registration page: register participants to competitions (Individual / Group) ===== */
+let RG={sub:"ind",comp:"",rows:[""],teams:[""]};
+Object.assign(AICO,{reg:'<path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>'});
+const rgFindP=n=>{const v=String(n||"").trim().toLowerCase();return v?S.parts.find(p=>p.n.toLowerCase()===v):null};
+function rgSub(v){RG={sub:v,comp:"",rows:[""],teams:[""]};render()}
+function rgInfoHtml(p,name){
+  if(p)return `<span class="pp-chp">${esc(p.k||"—")}</span><span class="pp-chp">${esc(p.h||"—")}</span>`;
+  return String(name||"").trim()?`<span class="mu" style="font-size:13px">Not in Participants</span>`:`<span class="mu" style="font-size:13px">Class &amp; team fill in automatically</span>`;
+}
+function rgRowHtml(i){
+  const g=RG.sub==="grp",v=RG.rows[i]||"",p=g?rgFindP(v):null;
+  const name=`<input ${g?"":'list="rg-dl"'} class="rg-name" value="${esc(v)}" placeholder="${g?"Type participant name":"Choose participant name"}" oninput="rgName(${i},this.value)" aria-label="Participant name">`;
+  const teamSel=`<select class="rg-team" aria-label="Team" onchange="RG.teams[${i}]=this.value" ${p?"disabled":""}><option value="">Select Team</option>${S.houses.map(h=>{const sel=(p?p.h:RG.teams[i])===h.n;return `<option value="${esc(h.n)}"${sel?" selected":""}>${esc(h.n)}</option>`}).join("")}</select>`;
+  const mid=g?teamSel:`<div class="rg-info">${rgInfoHtml(p,v)}</div>`;
+  return `<div class="rg-row" data-rg="${i}">${name}${mid}<button type="button" class="btn d rg-rm" onclick="rgDel(${i})" aria-label="Remove row">×</button></div>`;
+}
+function rgName(i,v){
+  RG.rows[i]=v;
+  const row=document.querySelector(`.rg-row[data-rg="${i}"]`);if(!row)return;
+  const p=rgFindP(v);
+  if(RG.sub==="grp"){const sel=row.querySelector(".rg-team");if(p){sel.value=p.h||"";sel.disabled=true}else{sel.disabled=false;sel.value=RG.teams[i]||""}}
+  else{const info=row.querySelector(".rg-info");if(info)info.innerHTML=rgInfoHtml(p,v)}
+}
+function rgAdd(){RG.rows.push("");RG.teams.push("");render()}
+function rgDel(i){
+  if(RG.rows.length<=1){RG.rows=[""];RG.teams=[""]}else{RG.rows.splice(i,1);RG.teams.splice(i,1)}
+  render();
+}
+function regSection(){
+  const g=RG.sub==="grp",list=g?grpComps():indComps();
+  const tabs=`<div class="rg-tabs" role="tablist"><button type="button" class="${g?"":"on"}" onclick="rgSub('ind')">Individual</button><button type="button" class="${g?"on":""}" onclick="rgSub('grp')">Group</button></div>`;
+  const comp=`<div class="card"><label class="pp-l" for="rg-c">Competition</label>${list.length
+    ?`<select id="rg-c" onchange="RG.comp=this.value"><option value="">Choose Competition</option>${list.map(c=>`<option value="${c.id}"${String(c.id)===String(RG.comp)?" selected":""}>${esc(c.name)}</option>`).join("")}</select>`
+    :`<div class="mu pp-hint">No ${g?"Group":"Individual"} competitions yet. Create one on the Competitions page.</div>`}</div>`;
+  const body=`<div class="card" style="margin-top:12px"><div class="pp-l">${g?"Participants (team is chosen automatically)":"Participants (class and team are chosen automatically)"}</div><div class="rg-list">${RG.rows.map((_,i)=>rgRowHtml(i)).join("")}</div><div class="rg-acts"><button type="button" class="btn s" onclick="rgAdd()">${ico("plus",16)} Add another participant</button><button type="button" class="btn" onclick="rgSave()">Register</button></div></div>`;
+  const dl=g?"":`<datalist id="rg-dl">${S.parts.map(p=>`<option value="${esc(p.n)}"></option>`).join("")}</datalist>`;
+  return `<section class="ash-page" data-p="reg"${ASEC==="reg"?"":" hidden"}><h2>Registration</h2><div class="mu ash-sub">Register participants for competitions</div>${tabs}${comp}${body}${dl}</section>`;
+}
+function rgSave(){
+  const g=RG.sub==="grp",cid=+RG.comp;
+  const c=S.comps.find(x=>x.id===cid);
+  if(!c)return toast("Choose a competition");
+  if((c.type==="Group")!==g)return toast(g?"Choose a Group competition":"Choose an Individual competition");
+  const seen=new Set(),items=[],errs=[];
+  RG.rows.forEach((raw,i)=>{
+    const n=String(raw||"").trim();if(!n)return;
+    const key=n.toLowerCase();
+    if(seen.has(key)){errs.push("“"+n+"” is listed twice");return}
+    seen.add(key);
+    const p=rgFindP(n);
+    if(g){const h=p?p.h:RG.teams[i];if(!h)errs.push("Select a team for “"+n+"”");else items.push({n:p?p.n:n,h})}
+    else{if(!p)errs.push("“"+n+"” is not in Participants yet");else items.push({p})}
+  });
+  if(errs.length)return toast(errs.join(" • "));
+  if(!items.length)return toast("Add at least one participant");
+  let added=0,skipped=0;
+  if(g){
+    S.gparts=S.gparts||[];
+    items.forEach(it=>{
+      if(S.gparts.some(x=>x.c===cid&&x.n.toLowerCase()===it.n.toLowerCase())){skipped++;return}
+      S.gparts.push({n:it.n,c:cid,h:it.h});added++;
+    });
+  }else{
+    items.forEach(({p})=>{
+      p.comps=p.comps||[];
+      if(p.comps.includes(cid)){skipped++;return}
+      p.comps.push(cid);added++;
+    });
+  }
+  RG.rows=[""];RG.teams=[""];
+  save();render();
+  toast(added+" registered to "+c.name+(skipped?", "+skipped+" already registered":"")+" — press Update site to publish");
+}
 function adminPanel(){const s=S;
  const menu=ASEC_MENU.map(([k,l])=>`<button type="button" data-p="${k}" data-l="${l}" class="${ASEC===k?"on":""}" onclick="admSec('${k}')">${ico(k)}<span>${l}</span></button>`).join("");
  return `<div class="ash-shell">
@@ -323,8 +422,9 @@ function adminPanel(){const s=S;
 <div class="ash-body">
 ${admPg("dash","Dashboard","Real-time operations dashboard – manage teams, competitions, results and the site",admDash())}
 ${admPg("teams","Teams & Points","Edit each team's total points, add or remove teams",teamsCard())}
-${admPg("comp","Competitions","Create, edit and delete competitions",addCompCard()+compManageCard())}
-${admPg("part","Participants","Individual and group participants — add one by one or import from Excel",partsPage())}
+${admPg("comp","Competitions","Create, edit and delete competitions",addCompCard()+compBulkCard()+compManageCard())}
+${partsSection()}
+${regSection()}
 ${admPg("res","Results","Publish results and edit competition results",`<div class="ash-dash"><div>${pubCard()+compListCard()}</div><div>${resCard()}</div></div>`)}
 ${admPg("tpl","Templates","Set the poster templates shown to visitors on Results",tplCard())}
 ${admPg("sched","Schedule","Upload or edit the OFF STAGE and ON STAGE schedules",schedCard()+onCard())}
@@ -347,15 +447,287 @@ function addRow(){const r=$("#rws");r.insertAdjacentHTML("beforeend",rowHtml(r.c
 function pick(el){const v=el.value.trim().toLowerCase();if(v&&[...document.querySelectorAll("#rws .pn")].some(x=>x!==el&&x.value.trim().toLowerCase()===v)){alert("This participant already has a position in this competition. One participant can take only one position.");el.value="";$("#pl").innerHTML=plopts(true);return}const cid=+($("#rc")?$("#rc").value:0);const cmp=S.comps.find(c=>c.id===cid);const isG=!!cmp&&cmp.type==="Group";const p=isG?(S.gparts||[]).find(g=>g.c===cid&&g.n.toLowerCase()===el.value.trim().toLowerCase()):S.parts.find(x=>x.n.toLowerCase()===el.value.trim().toLowerCase());if(p){const w=el.closest(".pr");w.querySelector(".ph").value=p.h;w.querySelector(".pk").value=isG?"":(p.k||"")}$("#pl").innerHTML=plopts(true)}
 function pp(f){if(!f)return;const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const k=Math.min(1,1000/im.width),c=document.createElement("canvas");c.width=im.width*k;c.height=im.height*k;c.getContext("2d").drawImage(im,0,0,c.width,c.height);upP=c.toDataURL("image/jpeg",.75)};im.src=r.result};r.readAsDataURL(f)}
 function addR(){const c=S.comps.find(x=>x.id==$("#rc").value);if(!c)return;if(c.pub)return alert("Results for this competition are already published.");const seen=new Set();for(const x of document.querySelectorAll(".pn")){const k=x.value.trim().toLowerCase();if(!k)continue;if(seen.has(k))return alert("\""+x.value.trim()+"\" is added more than once. One participant can take only one position.");seen.add(k)}let n=0;document.querySelectorAll(".pr").forEach(r=>{const nm=r.querySelector(".pn").value.trim();if(!nm)return;c.res.push({pos:+r.querySelector(".pp").value||1,name:nm,h:r.querySelector(".ph").value,k:r.querySelector(".pk").value.trim()});n++});if(upP){c.poster=upP;upP=null;n++}if(!n)return alert("Nothing to publish");if(!c.pub)c.pub=Date.now();save();render()}
-function partCard(){return `<div class="card"><b>Participants</b> <span class="mu">(${S.parts.length})</span><br><br><div class="row"><input id="pn" placeholder="Participant name"><input id="pk" placeholder="Class (e.g. BCA 2)"><select id="pt">${hopts()}</select></div><div style="margin:10px 0">${indComps().map(c=>`<label style="margin-right:12px;display:inline-block"><input type="checkbox" class="pc" value="${c.id}" style="width:auto"> ${esc(c.name)}</label>`).join("")}</div><button class="btn" onclick="addP()">Add participant</button><br><br><b>Bulk add from Excel</b><div class="mu" style="font-size:13px;margin:4px 0 8px">Columns: Name | Class | Team | Competition. Paste rows straight from Excel, or upload an .xlsx / .csv file. The same person can appear on several rows, or list several competitions in one cell separated by commas. Missing teams and competitions are created automatically.</div><div style="font-size:12px;font-weight:700;margin-bottom:4px">Excel sheet reference (first sheet, first row can be a header)</div><div class="tbl" style="margin-bottom:8px"><table style="border:1px solid var(--bd)"><tr class="mu"><th></th><th>A</th><th>B</th><th>C</th><th>D</th></tr><tr><td class="mu">1</td><th>Name</th><th>Class</th><th>Team</th><th>Competition</th></tr>${sampleRows().map((r,i)=>`<tr><td class="mu">${i+2}</td>${r.map(c=>`<td>${esc(c)}</td>`).join("")}</tr>`).join("")}</table></div><div class="mu" style="font-size:12px;margin-bottom:8px">Rows 2–3: same person on two rows = two competitions. Row 4: several competitions in one cell. Column A = participant, B = class, C = team, D = competition(s).</div><button class="btn s" onclick="useSample()">Copy sample into the box</button><br><br><textarea id="bk" rows="5" placeholder="Ansif P\tBCA 2\tTeam Zahora\tQiraath\nAnsif P\tBCA 2\tTeam Zahora\tSpeech"></textarea><br><br><button class="btn s" onclick="bulk()">Import pasted rows</button> <input type="file" accept=".xlsx,.xls,.csv" onchange="bulkFile(this.files[0])" style="margin-top:8px">${S.parts.length?`<div class="tbl"><table>${S.parts.map((p,i)=>`<tr><td><input value="${esc(p.n)}" data-a="pn" data-i="${i}"></td><td><input value="${esc(p.k||"")}" data-a="pk" data-i="${i}" placeholder="Class" style="width:110px"></td><td><select style="width:auto" data-a="ph" data-i="${i}">${hsel(p.h)}</select></td><td><div style="display:flex;align-items:center;gap:10px;justify-content:space-between"><span>${p.comps.map(id=>esc((S.comps.find(c=>c.id===id)||{name:"?"}).name)).join(", ")}</span><button class="btn s" style="padding:2px 10px;flex:none" onclick="PEDIT=${i};render()">Edit</button></div></td><td><button class="btn d" style="padding:2px 10px" onclick="S.parts.splice(${i},1);save();render()">×</button></td></tr>`).join("")}</table></div>`:""}${PEDIT!==null&&S.parts[PEDIT]?peModal():""}</div>`}
 // ===== Participants: Individual / Group split =====
 let PSUB="ind";
 const grpComps=()=>S.comps.filter(c=>c.type==="Group");
 const indComps=()=>S.comps.filter(c=>c.type!=="Group");
-function partsPage(){
-  const tabs=`<div class="row" style="margin-bottom:12px"><button class="btn ${PSUB==="ind"?"":"s"}" onclick="PSUB='ind';render()">Individual</button><button class="btn ${PSUB==="grp"?"":"s"}" onclick="PSUB='grp';render()">Group</button></div>`;
-  return tabs+(PSUB==="grp"?groupCard():importCard()+partCard());
+// ===== Participants page: table + "New Participant" drawer =====
+let PQ="",PFY="",PFT="",PLIM=50,PM=null;
+const YEARS=["1st Year","2nd Year","3rd Year"];
+const YC={
+"1st Year":["Bcom Finance","B.A. English","B.A. Economics","B.A. Sociology","Bcom Taxation","BBA","Bcom CA","M.Sc. Chemistry","B.Sc. Psychology","M.Sc. Psychology","BCA","B.Sc. CS","B.Sc. Microbiology","B.Sc. Chemistry","BSW","B.Sc. AI"],
+"2nd Year":["Bcom Finance","B.A. English","M.A. English","B.A. Economics","B.A. Sociology","Bcom Taxation","BBA","Bcom CA","M.Sc. Chemistry","B.Sc. Psychology","M.Sc. Psychology","BCA","B.Sc. CS","B.Sc. Microbiology","M.Com","B.Sc. Chemistry","B.Sc. Physics","B.Sc. AI"],
+"3rd Year":["Bcom Finance","B.A. English","B.A. Economics","B.A. Sociology","Bcom Taxation","BBA","Bcom CA","B.Sc. Psychology","BCA","B.Sc. CS","B.Sc. Microbiology","B.Sc. Physics"]
+};
+Object.assign(AICO,{
+search:'<circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/>',
+plus:'<path d="M12 5v14M5 12h14"/>',
+dots:'<circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/>',
+x:'<path d="M18 6L6 18M6 6l12 12"/>',
+upload:'<path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/>',
+edit:'<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',
+trash:'<path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/>'
+});
+const ppInit=n=>String(n||"?").trim().split(/\s+/).slice(0,2).map(w=>w[0]).join("").toUpperCase()||"?";
+/* split a stored participant into {y,c}; works for old rows whose class text is already "3rd Year BCA" */
+function ppParse(p){
+  if(p.y&&p.c)return{y:p.y,c:p.c};
+  const k=String(p.k||"");
+  for(const y of YEARS)if(k.startsWith(y+" ")){const c=k.slice(y.length+1);if((YC[y]||[]).includes(c))return{y,c}}
+  return{y:"",c:""};
 }
+const ppComps=p=>(p.comps||[]).map(id=>(S.comps.find(c=>c.id===id)||{}).name).filter(Boolean).join(", ");
+/* combined one-line view: "Basil, 2nd Year Bcom - Essay Writing, Poem Making" */
+const ppSummary=p=>`${p.n}, ${p.k||""}`+(ppComps(p)?` - ${ppComps(p)}`:"");
+function ppList(){
+  const q=PQ.trim().toLowerCase();
+  return S.parts.map((p,i)=>({p,i}))
+    .filter(({p})=>(!PFY||String(p.k||"").startsWith(PFY+" "))&&(!PFT||p.h===PFT)&&(!q||[p.n,p.k,p.h,ppComps(p)].some(v=>String(v||"").toLowerCase().includes(q))));
+}
+const ppAvatar=p=>p.img?`<img class="pp-av" src="${esc(p.img)}" alt="">`:`<span class="pp-av" aria-hidden="true">${esc(ppInit(p.n))}</span>`;
+function ppRows(){
+  if(!S.parts.length)return `<tr><td colspan="5" class="pp-empty">No participants yet. Press <b>New Participant</b> to add one, or <b>Import</b> an Excel sheet.</td></tr>`;
+  const L=ppList();
+  if(!L.length)return `<tr><td colspan="5" class="pp-empty">No participants match your search or filters.</td></tr>`;
+  return L.slice(0,PLIM).map(({p,i})=>`<tr><td><div class="pp-nm">${ppAvatar(p)}<b>${esc(p.n)}</b></div></td><td>${esc(p.k||"—")}</td><td>${esc(p.h||"—")}</td><td class="pp-c-g pp-cmp">${esc(ppComps(p)||"—")}</td><td class="pp-c-m"><button type="button" class="pp-dots" aria-label="Actions for ${esc(p.n)}" aria-haspopup="menu" onclick="ppMenu(event,${i})">${ico("dots",18)}</button></td></tr>`).join("")
+    +(L.length>PLIM?`<tr><td colspan="5" class="pp-more"><button type="button" class="btn s" onclick="PLIM+=50;ppRefresh()">Show more (${L.length-PLIM} left)</button></td></tr>`:"");
+}
+function ppCount(){const n=ppList().length,t=S.parts.length;return `Showing ${Math.min(n,PLIM)} of ${n} participant${n===1?"":"s"}${n!==t?" (filtered from "+t+")":""}`}
+function ppRefresh(){const b=$("#pp-tb");if(b)b.innerHTML=ppRows();const c=$("#pp-cnt");if(c)c.textContent=ppCount()}
+function ppTable(){
+  const so=(list,v,all)=>`<option value="">${all}</option>`+list.map(x=>`<option value="${esc(x)}"${x===v?" selected":""}>${esc(x)}</option>`).join("");
+  return `<div class="pp-bar"><div class="pp-sbox">${ico("search",16)}<input type="search" id="pp-q" value="${esc(PQ)}" placeholder="Search participants…" aria-label="Search participants" oninput="PQ=this.value;PLIM=50;ppRefresh()"></div>
+<div class="pp-fl"><select aria-label="Filter by year" onchange="PFY=this.value;PLIM=50;ppRefresh()">${so(YEARS,PFY,"All Years")}</select><select aria-label="Filter by team" onchange="PFT=this.value;PLIM=50;ppRefresh()">${so(S.houses.map(h=>h.n),PFT,"All Teams")}</select></div></div>
+<div class="pp-tw"><div class="tbl"><table class="pp-t"><thead><tr><th>Name</th><th>Class</th><th>Team</th><th class="pp-c-g">Competitions</th><th><span class="sr">Actions</span></th></tr></thead><tbody id="pp-tb">${ppRows()}</tbody></table></div><div class="pp-foot" id="pp-cnt">${ppCount()}</div></div>`;
+}
+function partsSection(){
+  const g=PSUB==="grp";
+  const head=`<div class="pp-head"><div><h2>${g?"Group Participants":"Participants"}</h2><div class="mu ash-sub">${g?"Manage groups and their competitions":"Manage registrations"}</div></div><div class="pp-act">${g?`<button type="button" class="btn s" onclick="PSUB='ind';render()">← Participants</button><button type="button" class="btn s" onclick="gImportModal()">${ico("upload",16)} Import</button><button type="button" class="btn" onclick="gOpen()">${ico("plus",16)} New Group</button>`:`<button type="button" class="btn s" onclick="ppImport()">${ico("upload",16)} Import</button><button type="button" class="btn s" onclick="PSUB='grp';render()">Groups</button><button type="button" class="btn" onclick="ppOpen()">${ico("plus",16)} New Participant</button>`}</div></div>`;
+  return `<section class="ash-page" data-p="part"${ASEC==="part"?"":" hidden"}>${head}${g?gTable():importCard()+ppTable()}</section>`;
+}
+
+/* ---------- drawer ---------- */
+function ppOpen(i){
+  const p=i==null?null:S.parts[i];
+  PM=p?{i,ed:true,h:p.h||"",name:p.n,...ppParse(p),comps:[...(p.comps||[])],img:p.img||"",old:p.img||"",man:true,mem:null}
+      :{i:null,ed:false,h:"",name:"",y:"",c:"",comps:[],img:"",old:"",man:false,mem:null};
+  ppMenuX();ppDrawer();
+}
+function ppReset(){Object.assign(PM,{i:null,mem:null,name:"",y:"",c:"",comps:[],img:"",old:""})}
+function ppTeam(v){PM.h=v;if(PM.mem!=null)ppReset();ppDrawer()}
+const ppAllC=()=>[...new Set(YEARS.flatMap(y=>YC[y]))];
+const ppYearsFor=c=>YEARS.filter(y=>YC[y].includes(c));
+function ppClass(c){PM.c=c;if(c){const ys=ppYearsFor(c);if(!ys.includes(PM.y))PM.y=ys.length===1?ys[0]:""}ppDrawer()}
+function ppYear(v){PM.y=v;if(!(YC[v]||[]).includes(PM.c))PM.c="";ppDrawer()}
+function ppMan(on){if(on&&PM.mem!=null)ppReset();PM.man=on;ppDrawer()}
+function ppUnpick(){ppReset();ppDrawer()}
+function ppComp(id,on){PM.comps=PM.comps.filter(x=>x!==id);if(on)PM.comps.push(id);ppDrawer()}
+function ppMem(q){
+  const l=$("#pp-cbl");if(!l||!PM)return;
+  if(!PM.h){l.innerHTML='<div class="pp-cbe">Select a team first.</div>';l.hidden=false;return}
+  q=(q||"").trim().toLowerCase();
+  const L=S.parts.map((p,i)=>({p,i})).filter(({p})=>p.h===PM.h&&!ppParse(p).y&&(!q||p.n.toLowerCase().includes(q)||String(p.k||"").toLowerCase().includes(q))).slice(0,30);
+  l.innerHTML=L.length?L.map(({p,i})=>`<button type="button" onmousedown="event.preventDefault();ppPick(${i})"><b>${esc(p.n)}</b>${p.k?`<small>${esc(p.k)}</small>`:""}</button>`).join(""):'<div class="pp-cbe">No members in this team without a year and class. Tick “Participant not listed” to add someone new.</div>';
+  l.hidden=false;
+}
+function ppPick(i){
+  const p=S.parts[i];if(!p||!PM)return;
+  Object.assign(PM,{i,mem:i,name:p.n,...ppParse(p),comps:[...(p.comps||[])],img:p.img||"",old:p.img||""});
+  ppDrawer();
+}
+function ppDrawer(){
+  const m=PM;if(!m)return;
+  let el=$("#pdr"),first=false;
+  if(!el||el.dataset.k!=="d"){
+    if(el)el.remove();
+    el=document.createElement("div");el.id="pdr";el.dataset.k="d";el.className="pp-ov";
+    el.addEventListener("mousedown",e=>{if(e.target===el)ppClose()});
+    document.body.appendChild(el);document.body.style.overflow="hidden";first=true;
+  }
+  const sc=el.querySelector(".pp-bd"),top=sc?sc.scrollTop:0;
+  const opt=(list,v,ph)=>`<option value="">${ph}</option>`+list.map(x=>`<option value="${esc(x)}"${x===v?" selected":""}>${esc(x)}</option>`).join("");
+  const showName=m.ed||m.man||m.mem!=null;
+  const member=m.ed||m.man?"":`<label class="pp-l" for="pp-mq">Member</label>`+(m.mem!=null
+    ?`<div class="pp-chip"><span><b>${esc(m.name)}</b></span><button type="button" class="pp-x sm" aria-label="Clear member" onclick="ppUnpick()">${ico("x",14)}</button></div>`
+    :`<div class="pp-cb"><input id="pp-mq" type="text" autocomplete="off" placeholder="Search and select a member" oninput="ppMem(this.value)" onfocus="ppMem(this.value)"><div class="pp-cbl" id="pp-cbl" hidden></div></div><div class="mu pp-hint">Members imported from Excel that don’t have a year and class yet.</div>`);
+  const manual=m.ed?"":`<label class="pp-chk"><input type="checkbox"${m.man?" checked":""} onchange="ppMan(this.checked)"> Participant not listed? Enter manually</label>`;
+  const nm=showName?`<label class="pp-l" for="pp-n">Name</label><input id="pp-n" value="${esc(m.name)}" maxlength="80" placeholder="Full name" oninput="PM.name=this.value">`:"";
+  const cl=m.y?YC[m.y]:ppAllC(),yl=m.c?ppYearsFor(m.c):YEARS;
+  const cls=`<label class="pp-l" for="pp-y">Year</label><select id="pp-y" onchange="ppYear(this.value)">${opt(yl,m.y,"Select Year")}</select><label class="pp-l" for="pp-c">Class</label><select id="pp-c" onchange="ppClass(this.value)">${opt(cl,m.c,"Select Class")}</select>`;
+  const ic=indComps();
+  const comps=`<div class="pp-l">Competitions <span class="mu" style="font-weight:400;text-transform:none">(optional)</span></div>`+(ic.length?`<div class="pp-cs">${ic.map(c=>`<label><input type="checkbox"${m.comps.includes(c.id)?" checked":""} onchange="ppComp(${c.id},this.checked)"> ${esc(c.name)}</label>`).join("")}</div>`:`<div class="mu pp-hint">No Individual competitions yet. You can still save this participant now and add competitions later.</div>`);
+  const nmT=(m.name||"").trim();
+  const ex=!m.ed&&showName&&nmT&&m.y&&m.c?S.parts.find(p=>p.n.toLowerCase()===nmT.toLowerCase()&&p.h===m.h&&(ppParse(p).y===m.y&&ppParse(p).c===m.c)):null;
+  const prev=ex?`<div class="pp-l">Will be saved as one participant</div><div class="mu pp-hint" style="color:var(--tx)"><b>${esc(ppSummary({n:ex.n,k:ex.k,comps:[...new Set([...(ex.comps||[]),...m.comps])]}))}</b></div>`:"";
+  el.innerHTML=`<aside class="pp-dr${first?" in":""}" role="dialog" aria-modal="true" aria-labelledby="pp-ttl"><header><h3 id="pp-ttl">${m.ed?"Edit Participant":"New Participant"}</h3><button type="button" class="pp-x" aria-label="Close" onclick="ppClose()">${ico("x",18)}</button></header>
+<div class="pp-bd"><label class="pp-l" for="pp-team">Team</label><select id="pp-team" onchange="ppTeam(this.value)">${opt(S.houses.map(h=>h.n),m.h,"Select Team")}</select>
+${member}${manual}${nm}${cls}${comps}${prev}</div>
+<div class="pp-ft"><button type="button" class="btn s" onclick="ppClose()">Cancel</button><button type="button" class="btn" onclick="ppSave()">${m.ed?"Save changes":"Add participant"}</button></div></aside>`;
+  const nb=el.querySelector(".pp-bd");if(nb)nb.scrollTop=top;
+  noSpell(el);
+  if(first){const f=el.querySelector("select");if(f)f.focus()}
+}
+function ppSave(){
+  const m=PM;if(!m)return;
+  const showName=m.ed||m.man||m.mem!=null,name=showName?(m.name||"").trim():"";
+  if(!m.h)return toast("Select a team");
+  if(!name)return toast(showName?"Enter the participant’s name":"Select a member, or tick “Participant not listed”");
+  if(!m.y)return toast("Select a year");
+  if(!m.c)return toast("Select a class");
+  const ex=S.parts.findIndex((p,i)=>i!==m.i&&p.n.toLowerCase()===name.toLowerCase());
+  if(ex>=0){
+    if(m.i!=null)return toast("A participant named “"+name+"” already exists");
+    const p=S.parts[ex],pp=ppParse(p);
+    if(p.h!==m.h||pp.y!==m.y||pp.c!==m.c)return toast("“"+name+"” is already registered in a different class or team");
+    const add=m.comps.filter(id=>!(p.comps||[]).includes(id));
+    if(!add.length)return toast(name+" is already in the selected competition(s)");
+    p.comps=[...(p.comps||[]),...add];p.u=Date.now();
+    ppClose();save();render();
+    toast("Competitions added: "+ppSummary(p)+" — press Update site to publish");
+    return;
+  }
+  const was=m.i!=null;let p;
+  if(was){p=S.parts[m.i];const o=p.n;if(o!==name)S.comps.forEach(c=>(c.res||[]).forEach(r=>{if(r.name===o)r.name=name}))}
+  else{p={};S.parts.push(p)}
+  if(m.old&&m.old!==m.img){const pth=imgPath(m.old);if(pth)PD.push(pth)}
+  Object.assign(p,{n:name,y:m.y,c:m.c,k:m.y+" "+m.c,h:m.h,comps:[...m.comps],u:Date.now()});
+  ppClose();save();render();
+  toast((was?"Participant updated":"Participant added")+" — press Update site to publish");
+}
+function ppDel(i){
+  const p=S.parts[i];if(!p)return;
+  if(p.img){const pth=imgPath(p.img);if(pth)PD.push(pth)}
+  S.parts.splice(i,1);save();render();toast("Participant removed — press Update site to publish");
+}
+function ppClose(){PM=null;const e=$("#pdr");if(e)e.remove();document.body.style.overflow="";ppMenuX()}
+
+/* ---------- Groups (table + "New Group" drawer) ---------- */
+let GQ="",GFT="",GFC="",GLIM=50,GM=null;
+const gKey=(n,h)=>String(n||"").trim().toLowerCase()+"|"+(h||"");
+function gAll(){
+  const m=new Map();
+  (S.gparts||[]).forEach(x=>{const k=gKey(x.n,x.h);let g=m.get(k);if(!g){g={k,n:x.n,h:x.h,cs:[]};m.set(k,g)}if(x.c!=null&&!g.cs.includes(x.c))g.cs.push(x.c)});
+  return [...m.values()];
+}
+const gCn=id=>(S.comps.find(c=>c.id===id)||{}).name||"";
+function gList(){
+  const q=GQ.trim().toLowerCase();
+  return gAll().map((g,i)=>({g,i})).filter(({g})=>(!GFT||g.h===GFT)&&(!GFC||g.cs.includes(+GFC))&&(!q||[g.n,g.h,...g.cs.map(gCn)].some(v=>String(v||"").toLowerCase().includes(q))));
+}
+function gRows(){
+  if(!(S.gparts||[]).length)return `<tr><td colspan="4" class="pp-empty">No groups yet. Press <b>New Group</b> to add one.</td></tr>`;
+  const L=gList();
+  if(!L.length)return `<tr><td colspan="4" class="pp-empty">No groups match your search or filters.</td></tr>`;
+  return L.slice(0,GLIM).map(({g,i})=>`<tr><td><div class="pp-nm"><span class="pp-av" aria-hidden="true">${esc(ppInit(g.n))}</span><b>${esc(g.n)}</b></div></td><td>${esc(g.h||"—")}</td><td><div class="pp-chs">${g.cs.length?g.cs.map(c=>`<span class="pp-chp">${esc(gCn(c))}</span>`).join(""):"—"}</div></td><td class="pp-c-m"><button type="button" class="pp-dots" aria-label="Actions for ${esc(g.n)}" aria-haspopup="menu" onclick="ppMenu(event,${i},'g')">${ico("dots",18)}</button></td></tr>`).join("")
+    +(L.length>GLIM?`<tr><td colspan="4" class="pp-more"><button type="button" class="btn s" onclick="GLIM+=50;gRefresh()">Show more (${L.length-GLIM} left)</button></td></tr>`:"");
+}
+function gCount(){const n=gList().length,t=gAll().length;return `Showing ${Math.min(n,GLIM)} of ${n} group${n===1?"":"s"}${n!==t?" (filtered from "+t+")":""}`}
+function gRefresh(){const b=$("#g-tb");if(b)b.innerHTML=gRows();const c=$("#g-cnt");if(c)c.textContent=gCount()}
+function gTable(){
+  const so=(list,v,all)=>`<option value="">${all}</option>`+list.map(([val,t])=>`<option value="${esc(val)}"${String(val)===String(v)?" selected":""}>${esc(t)}</option>`).join("");
+  return `<div class="pp-bar"><div class="pp-sbox">${ico("search",16)}<input type="search" value="${esc(GQ)}" placeholder="Search groups…" aria-label="Search groups" oninput="GQ=this.value;GLIM=50;gRefresh()"></div>
+<div class="pp-fl"><select aria-label="Filter by competition" onchange="GFC=this.value;GLIM=50;gRefresh()">${so(grpComps().map(c=>[c.id,c.name]),GFC,"All Competitions")}</select><select aria-label="Filter by team" onchange="GFT=this.value;GLIM=50;gRefresh()">${so(S.houses.map(h=>[h.n,h.n]),GFT,"All Teams")}</select></div></div>
+<div class="pp-tw"><div class="tbl"><table class="pp-t"><thead><tr><th>Name</th><th>Team</th><th>Competitions</th><th><span class="sr">Actions</span></th></tr></thead><tbody id="g-tb">${gRows()}</tbody></table></div><div class="pp-foot" id="g-cnt">${gCount()}</div></div>`;
+}
+function gOpen(i){
+  const g=i==null?null:gAll()[i];
+  GM=g?{key:g.k,n:g.n,h:g.h,cs:[...g.cs]}:{key:null,n:"",h:"",cs:[]};
+  ppMenuX();gDrawer();
+}
+function gAddComp(){
+  const v=($("#g-cn")||{}).value;const n=(v||"").trim();
+  if(!n)return toast("Type the competition name");
+  if(S.comps.some(c=>c.name.toLowerCase()===n.toLowerCase()))return toast("A competition with that name already exists");
+  const id=Date.now();S.comps.push({id,type:"Group",name:n,res:[]});GM.cs.push(id);save();gDrawer();
+}
+function gComp(id,on){GM.cs=GM.cs.filter(x=>x!==id);if(on)GM.cs.push(id)}
+function gDrawer(){
+  const m=GM;if(!m)return;
+  let el=$("#pdr"),first=false;
+  if(!el||el.dataset.k!=="g"){
+    if(el)el.remove();
+    el=document.createElement("div");el.id="pdr";el.dataset.k="g";el.className="pp-ov";
+    el.addEventListener("mousedown",e=>{if(e.target===el)ppClose()});
+    document.body.appendChild(el);document.body.style.overflow="hidden";first=true;
+  }
+  const gc=grpComps(),ed=m.key!=null;
+  const comps=`<div class="pp-l">Competitions <span class="mu" style="font-weight:400;text-transform:none">(optional)</span></div>`+(gc.length?`<div class="pp-cs">${gc.map(c=>`<label><input type="checkbox"${m.cs.includes(c.id)?" checked":""} onchange="gComp(${c.id},this.checked)"> ${esc(c.name)}</label>`).join("")}</div>`:`<div class="mu pp-hint">No Group competitions yet. Add one below.</div>`)+`<div class="row pp-addc"><input id="g-cn" placeholder="Add a Group competition" maxlength="80" onkeydown="if(event.key==='Enter'){event.preventDefault();gAddComp()}"><button type="button" class="btn s" onclick="gAddComp()">${ico("plus",16)} Add</button></div><div class="mu pp-hint">Only Group-type competitions are listed here.</div>`;
+  el.innerHTML=`<aside class="pp-dr${first?" in":""}" role="dialog" aria-modal="true" aria-labelledby="pp-ttl"><header><h3 id="pp-ttl">${ed?"Edit Group":"New Group"}</h3><button type="button" class="pp-x" aria-label="Close" onclick="ppClose()">${ico("x",18)}</button></header>
+<div class="pp-bd"><label class="pp-l" for="g-n">Name</label><input id="g-n" value="${esc(m.n)}" maxlength="80" placeholder="Group name" oninput="GM.n=this.value"><label class="pp-l" for="g-t">Team</label><select id="g-t" onchange="GM.h=this.value"><option value="">Select Team</option>${S.houses.map(h=>`<option value="${esc(h.n)}"${h.n===m.h?" selected":""}>${esc(h.n)}</option>`).join("")}</select>${comps}</div>
+<div class="pp-ft"><button type="button" class="btn s" onclick="ppClose()">Cancel</button><button type="button" class="btn" onclick="gSave()">${ed?"Save changes":"Add group"}</button></div></aside>`;
+  noSpell(el);
+  if(first){const f=el.querySelector("input");if(f)f.focus()}
+}
+function gSave(){
+  const m=GM;if(!m)return;
+  const n=(m.n||"").trim();
+  if(!n)return toast("Type the group name");
+  if(!m.h)return toast("Select a team");
+  const nk=gKey(n,m.h);
+  if(nk!==m.key&&gAll().some(g=>g.k===nk))return toast("That group already exists in this team");
+  S.gparts=S.gparts||[];
+  const ed=m.key!=null;
+  if(ed){
+    const old=gAll().find(g=>g.k===m.key);
+    if(old&&(old.n!==n||old.h!==m.h))S.comps.forEach(c=>{if(c.type==="Group")(c.res||[]).forEach(r=>{if(r.name===old.n&&r.h===old.h){r.name=n;r.h=m.h}})});
+    S.gparts=S.gparts.filter(x=>gKey(x.n,x.h)!==m.key);
+  }
+  // Competitions are optional: a group saved with none is stored as one row with c:null
+  if(m.cs.length)m.cs.forEach(c=>S.gparts.push({n,c,h:m.h}));
+  else S.gparts.push({n,c:null,h:m.h});
+  ppClose();save();render();
+  toast((ed?"Group updated":"Group added")+" — press Update site to publish");
+}
+function gDel(i){
+  const g=gAll()[i];if(!g)return;
+  S.gparts=(S.gparts||[]).filter(x=>gKey(x.n,x.h)!==g.k);
+  save();render();toast("Group removed — press Update site to publish");
+}
+function gImportModal(){
+  ppClose();
+  const el=document.createElement("div");el.id="pdr";el.dataset.k="i";el.className="pp-ov pp-mid";
+  el.addEventListener("mousedown",e=>{if(e.target===el)ppClose()});
+  el.innerHTML=`<div class="card pp-imp" role="dialog" aria-modal="true" aria-labelledby="pp-ittl"><div class="pp-ih"><h3 id="pp-ittl">Import groups from Excel</h3><button type="button" class="pp-x" aria-label="Close" onclick="ppClose()">${ico("x",18)}</button></div>
+<div class="mu" style="font-size:13px;margin:8px 0 10px">Columns: Competition | Name | Team. Paste rows from Excel, or upload an .xlsx / .csv file. The competition must already exist as a Group competition. Missing teams are created automatically.</div>
+<textarea id="gbk" rows="5" placeholder="Group Song\tFathima Finsha and team\tTeam Zahora"></textarea><br><br>
+<div class="row" style="align-items:center"><button type="button" class="btn" onclick="gBulk()">Import pasted rows</button><input type="file" accept=".xlsx,.xls,.csv" onchange="gBulkFile(this.files[0]);this.value=''"></div></div>`;
+  document.body.appendChild(el);document.body.style.overflow="hidden";noSpell(el);
+}
+
+/* ---------- import from Excel (modal) ---------- */
+function ppImport(){
+  ppClose();
+  const el=document.createElement("div");el.id="pdr";el.dataset.k="i";el.className="pp-ov pp-mid";
+  el.addEventListener("mousedown",e=>{if(e.target===el)ppClose()});
+  el.innerHTML=`<div class="card pp-imp" role="dialog" aria-modal="true" aria-labelledby="pp-ittl"><div class="pp-ih"><h3 id="pp-ittl">Import from Excel</h3><button type="button" class="pp-x" aria-label="Close" onclick="ppClose()">${ico("x",18)}</button></div>
+<div class="mu" style="font-size:13px;margin:8px 0 10px">Columns: Name | Class | Team | Competition. Paste rows straight from Excel, or upload an .xlsx / .csv file. The same person can appear on several rows, or list several competitions in one cell separated by commas. Missing teams and competitions are created automatically.</div>
+<div class="tbl" style="margin-bottom:8px"><table style="border:1px solid var(--bd)"><tr class="mu"><th></th><th>A</th><th>B</th><th>C</th><th>D</th></tr><tr><td class="mu">1</td><th>Name</th><th>Class</th><th>Team</th><th>Competition</th></tr>${sampleRows().map((r,i)=>`<tr><td class="mu">${i+2}</td>${r.map(c=>`<td>${esc(c)}</td>`).join("")}</tr>`).join("")}</table></div>
+<button type="button" class="btn s" onclick="useSample()">Copy sample into the box</button><br><br>
+<textarea id="bk" rows="5" placeholder="Ansif P\tBCA 2\tTeam Zahora\tQiraath"></textarea><br><br>
+<div class="row" style="align-items:center"><button type="button" class="btn" onclick="bulk()">Import pasted rows</button><input type="file" accept=".xlsx,.xls,.csv" onchange="bulkFile(this.files[0])"></div></div>`;
+  document.body.appendChild(el);document.body.style.overflow="hidden";noSpell(el);
+}
+
+/* ---------- row menu ---------- */
+function ppMenuX(){const m=$("#pp-menu");if(m)m.remove()}
+function ppMenu(e,i,pre){pre=pre||"pp";
+  e.stopPropagation();
+  const old=$("#pp-menu"),same=old&&old.dataset.i==i;ppMenuX();if(same)return;
+  const r=e.currentTarget.getBoundingClientRect(),m=document.createElement("div");
+  m.id="pp-menu";m.className="pp-menu";m.dataset.i=i;m.setAttribute("role","menu");
+  m.addEventListener("click",ev=>ev.stopPropagation());
+  m.innerHTML=`<button type="button" role="menuitem" onclick="${pre}Open(${i})">${ico("edit",15)}<span>Edit</span></button><button type="button" role="menuitem" class="dg" onclick="cf(this,()=>${pre}Del(${i}))">${ico("trash",15)}<span>Delete</span></button>`;
+  document.body.appendChild(m);
+  const h=m.offsetHeight;
+  m.style.right=Math.max(8,innerWidth-r.right)+"px";
+  m.style.top=(r.bottom+4+h>innerHeight?Math.max(8,r.top-4-h):r.bottom+4)+"px";
+  const f=m.querySelector("button");if(f)f.focus();
+}
+document.addEventListener("click",ppMenuX);
+window.addEventListener("scroll",ppMenuX,true);
+window.addEventListener("resize",ppMenuX);
+document.addEventListener("mousedown",e=>{const l=$("#pp-cbl");if(l&&!e.target.closest(".pp-cb"))l.hidden=true});
+document.addEventListener("keydown",e=>{if(e.key!=="Escape")return;if($("#pp-menu"))ppMenuX();else if($("#pdr"))ppClose()});
 function groupCard(){
   const gc=grpComps(),gp=S.gparts||[];
   if(!gc.length)return `<div class="card mu">No Group competitions yet. Create one with type "Group" on the Competitions page first.</div>`;
@@ -402,7 +774,7 @@ function gImport(rows){
     if(S.gparts.some(x=>x.c===c.id&&x.n.toLowerCase()===nm.toLowerCase()))return;
     S.gparts.push({n:nm,c:c.id,h});add++;
   });
-  save();render();
+  ppClose();save();render();
   toast(add+" added, "+bad+" skipped (no matching Group competition), "+newT+" new teams");
 }
 function gBulk(){gImport(($("#gbk").value||"").split(/\r?\n/).filter(l=>l.trim()).map(l=>l.split(/\t|,/)))}
@@ -415,8 +787,7 @@ function gBulkFile(f){
 }
 // ===== end Participants split =====
 function togPC(id,on){const p=S.parts[PEDIT];if(!p)return;p.comps=p.comps||[];id=+id;if(on){if(!p.comps.includes(id))p.comps.push(id)}else p.comps=p.comps.filter(x=>x!==id);save();render()}
-function peModal(){const p=S.parts[PEDIT];return `<div onclick="if(event.target===this){PEDIT=null;render()}" style="position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:16px;z-index:999"><div class="card" style="max-width:460px;width:100%;max-height:85vh;overflow:auto"><b>Edit competitions</b> <span class="mu">— ${esc(p.n)}</span><div class="mu" style="font-size:13px;margin:6px 0 12px">Tick the competitions this participant takes part in.</div>${indComps().length?indComps().map(c=>`<label style="display:block;margin:8px 0;cursor:pointer"><input type="checkbox" style="width:auto;margin-right:8px" ${p.comps.includes(c.id)?"checked":""} onchange="togPC(${c.id},this.checked)"> ${esc(c.name)}</label>`).join(""):`<div class="mu" style="font-size:13px">No Individual competitions yet. Create one with type "Individual" on the Competitions page.</div>`}<div style="margin-top:14px;text-align:right"><button class="btn" onclick="PEDIT=null;render()">Done</button></div></div></div>`}
-function addP(){const n=$("#pn").value.trim();if(!n)return;S.parts.push({n,k:$("#pk").value.trim(),h:$("#pt").value,comps:[...document.querySelectorAll(".pc:checked")].map(x=>+x.value)});save();render()}
+function peModal(){const p=S.parts[PEDIT];return `<div onclick="if(event.target===this){PEDIT=null;render()}" style="position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:16px;z-index:999"><div class="card" style="max-width:460px;width:100%;max-height:85vh;overflow:auto"><b>Edit competitions</b> <span class="mu">— ${esc(p.n)}</span><div class="mu" style="font-size:13px;margin:6px 0 12px">Tick the competitions this participant takes part in.</div>${indComps().length?indComps().map(c=>`<label style="display:block;margin:8px 0;cursor:pointer"><input type="checkbox" style="width:auto;margin-right:8px" ${p.comps.includes(c.id)?"checked":""} onchange="togPC(${c.id},this.checked)"> ${esc(c.name)}</label>`).join(""):`<div class="mu" style="font-size:13px">No Individual competitions yet. Competitions are optional, so you can skip this.</div>`}<div style="margin-top:14px;text-align:right"><button class="btn" onclick="PEDIT=null;render()">Done</button></div></div></div>`}
 function bulkOld(){let k=0,bad=0;$("#bk").value.split("\n").forEach(l=>{const a=l.split(",").map(x=>x.trim());if(!a[0])return;const h=S.houses.find(x=>x.n.toLowerCase()===(a[1]||"").toLowerCase());if(!h){bad++;return}const cs=(a[2]||"").split("|").map(x=>S.comps.find(c=>c.name.toLowerCase()===x.trim().toLowerCase())).filter(Boolean).map(c=>c.id);S.parts.push({n:a[0],h:h.n,comps:cs});k++});save();render();if(bad)alert(bad+" line(s) skipped: unknown team")}
 function shrinkB(f,w,q){return new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const k=Math.min(1,w/im.width),c=document.createElement("canvas");c.width=im.width*k;c.height=im.height*k;c.getContext("2d").drawImage(im,0,0,c.width,c.height);c.toBlob(b=>b?res(b):rej(new Error("encode")),"image/jpeg",q)};im.onerror=()=>rej(new Error("image"));im.src=r.result};r.readAsDataURL(f)})}
 const b2d=b=>new Promise(r=>{const f=new FileReader();f.onload=()=>r(f.result);f.readAsDataURL(b)});
@@ -500,7 +871,7 @@ RVIO=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.c
 document.querySelectorAll("#app h2,#app .card,#app .rc,#app .grid>*,#app .bkw").forEach(el=>{if(el.parentElement&&el.parentElement.closest(".rv"))return;el.style.setProperty("--d",([...el.parentElement.children].indexOf(el)%6)*.06+"s");el.classList.add("rv");RVIO.observe(el)})}
 // ===== end Scroll reveal =====
 
-function render(){const [r,q]=(location.hash.slice(1)||"home").split("?");nav(r);document.body.classList.toggle("adm",r==="admin");document.body.classList.toggle("ash",r==="admin"&&admin);document.documentElement.classList.toggle("adm",r==="admin");bnRender();document.title=S.set.name+" | Annual Arts & Cultural Fest";$("#ft").textContent=S.set.footer+(S.upd?" • Updated "+new Date(S.upd).toLocaleString():"");clearInterval(tmr);
+function render(){const [r,q]=(location.hash.slice(1)||"home").split("?");if(r!=="admin")ppClose();nav(r);document.body.classList.toggle("adm",r==="admin");document.body.classList.toggle("ash",r==="admin"&&admin);document.documentElement.classList.toggle("adm",r==="admin");bnRender();document.title=S.set.name+" | Annual Arts & Cultural Fest";$("#ft").textContent=S.set.footer+(S.upd?" • Updated "+new Date(S.upd).toLocaleString():"");clearInterval(tmr);
 $("#app").innerHTML=!LOADED&&r!=="admin"&&r!=="brochure"?'<div class="card mu">Loading…</div>':r==="result"?result(q):r==="gallery"?`<h2>Festival Gallery</h2>${gal()}<p>${morePhotos()}</p>`:r==="about"?about():r==="brochure"?brochure():r==="schedule"?schedule():r==="admin"?(admin?adminPanel():login()):home();
 if(LOADED&&(r==="home"||!r)){fill();tick();tmr=setInterval(tick,1000)}if(window.LK!==location.hash){window.scrollTo(0,0);window.LK=location.hash}fx();bar();if(r==="brochure")bkUI();reveal(r);if(r==="admin")noSpell()}
 addEventListener("hashchange",render);[0,1,2].forEach(loadBg);loadLogo();const rs=()=>{try{const sc=sessionStorage.getItem("sc");if(sc){sessionStorage.removeItem("sc");window.scrollTo(0,+sc)}}catch(e){}};if(REMOTE){try{const hs=sessionStorage.getItem("hs");if(hs&&!location.hash)location.hash=hs;sessionStorage.removeItem("hs")}catch(e){}}render();loadData(true);setInterval(()=>loadData(false),8000);document.addEventListener("visibilitychange",()=>{if(!document.hidden)loadData(false)});setTimeout(rs,300);if(document.fonts)Promise.all(["300","400","600","700","800"].map(w=>document.fonts.load(w+" 20px Sora"))).then(render).catch(()=>{});
