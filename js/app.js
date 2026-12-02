@@ -796,24 +796,56 @@ function addG(){
   toast(add+" added"+(dup?", "+dup+" already in the competition(s)":""));
 }
 function gImport(rows){
-  rows=rows.map(a=>a.map(x=>String(x==null?"":x).trim())).filter(a=>a.some(Boolean));
-  if(rows.length&&/^comp/i.test(rows[0][0]||""))rows.shift();
+  const nz=v=>String(v==null?"":v).replace(/\uFEFF/g,"").replace(/\s+/g," ").trim();
+  rows=(rows||[]).map(a=>(a||[]).map(nz)).filter(a=>a.some(Boolean));
+  // Find the header row anywhere near the top (ignores title rows); otherwise read columns by position.
+  let ci=0,ni=1,ti=2,start=0;
+  const hi=rows.findIndex(a=>a.some(v=>/^(group\s+)?comp/i.test(v)));
+  if(hi>=0){
+    const hd=rows[hi].map(v=>v.toLowerCase());
+    const c=hd.findIndex(v=>/comp/.test(v));
+    const n=hd.findIndex((v,i)=>i!==c&&/name|participant|student|member|group/.test(v));
+    const t=hd.findIndex((v,i)=>i!==c&&i!==n&&/team|house/.test(v));
+    if(c>=0)ci=c;
+    if(n>=0)ni=n;
+    if(t>=0)ti=t;
+    start=hi+1;
+  }
   S.gparts=S.gparts||[];
-  let add=0,bad=0,newT=0;
-  rows.forEach(a=>{
-    const cn=a[0]||"",nm=a[1]||"",tm=a[2]||"";
-    if(!nm)return;
-    const c=grpComps().find(x=>x.name.toLowerCase()===cn.toLowerCase());
-    if(!c){bad++;return}
-    if(tm&&!S.houses.find(h=>h.n.toLowerCase()===tm.toLowerCase())){S.houses.push({n:tm,b:0});newT++}
-    const h=(S.houses.find(x=>x.n.toLowerCase()===tm.toLowerCase())||{}).n||"";
-    if(S.gparts.some(x=>x.c===c.id&&x.n.toLowerCase()===nm.toLowerCase()))return;
-    S.gparts.push({n:nm,c:c.id,h});add++;
+  let add=0,noComp=0,noName=0,noTeam=0,newT=0,lastComp="";
+  const dups=[],missing=[],newTeams=[];
+  rows.slice(start).forEach(a=>{
+    // A competition name that is merged across several rows only appears on the first one.
+    let cn=a[ci]||"";
+    if(cn)lastComp=cn;else cn=lastComp;
+    const nm=a[ni]||"",tm=a[ti]||"";
+    if(!nm){noName++;return}
+    const c=cn?grpComps().find(x=>nz(x.name).toLowerCase()===cn.toLowerCase()):null;
+    if(!c){
+      if(cn){if(!missing.includes(cn))missing.push(cn)}else noComp++;
+      return;
+    }
+    if(!tm){noTeam++;return}
+    let team=S.houses.find(h=>nz(h.n).toLowerCase()===tm.toLowerCase());
+    if(!team){team={n:tm,b:0};S.houses.push(team);newT++;newTeams.push(tm)}
+    if(S.gparts.some(x=>x.c===c.id&&nz(x.n).toLowerCase()===nm.toLowerCase())){dups.push(nm);return}
+    S.gparts.push({n:nm,c:c.id,h:team.n});add++;
   });
   ppClose();save();render();
-  toast(add+" added, "+bad+" skipped (no matching Group competition), "+newT+" new teams");
+  const parts=[add+" added"];
+  if(dups.length)parts.push(dups.length+" already listed");
+  if(missing.length)parts.push(missing.length+" skipped, competition not found as a Group competition: "+missing.slice(0,3).join(", ")+(missing.length>3?"…":""));
+  if(noComp)parts.push(noComp+" skipped, no competition");
+  if(noTeam)parts.push(noTeam+" skipped, no team");
+  if(noName)parts.push(noName+" skipped, no name");
+  if(newTeams.length)parts.push(newT+" new team"+(newT>1?"s":"")+" created: "+newTeams.slice(0,3).join(", ")+(newT>3?"…":""));
+  toast(parts.join(" · "));
 }
-function gBulk(){gImport(($("#gbk").value||"").split(/\r?\n/).filter(l=>l.trim()).map(l=>l.split(/\t|,/)))}
+function gBulk(){
+  const lines=($("#gbk").value||"").split(/\r?\n/).filter(l=>l.trim());
+  // Split on tabs first (Excel copy); only fall back to commas for plain CSV text.
+  gImport(lines.map(l=>l.includes("\t")?l.split("\t"):l.split(",")));
+}
 function gBulkFile(f){
   if(!f)return;
   if(!window.XLSX)return toast("Spreadsheet reader not loaded (needs internet)");
