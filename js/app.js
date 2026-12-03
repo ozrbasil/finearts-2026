@@ -371,7 +371,66 @@ function delComp(id){
   save();render();toast("Competition deleted — press Update site to publish");
 }
 // ===== end Competitions list =====
-function compListCard(){const s=S;s.comps=s.comps||[];return `<div class="card"><b>Competitions & results</b>${s.comps.map(c=>`<div style="margin-top:12px"><input style="width:200px;font-weight:700" value="${esc(c.name)}" data-a="cn" data-i="${c.id}"> <input style="width:130px" value="${(c.pts||[]).join(",")}" placeholder="Marks (default)" title="Custom marks for this competition, e.g. 10,7,5. Blank = default" data-a="cp" data-i="${c.id}"> <select style="width:auto" title="Group competitions are not counted in Stars of Fine Arts" data-a="ct" data-i="${c.id}" onchange="applyAll();save();render()"><option ${c.type==="Group"?"":"selected"}>Individual</option><option ${c.type==="Group"?"selected":""}>Group</option></select> <button class="btn d" style="padding:2px 10px" onclick="cf(this,()=>{S.comps=S.comps.filter(x=>x.id!==${c.id});save();render()})">Delete</button>${c.poster?` <button class="btn s" style="padding:2px 10px" onclick="delete S.comps.find(x=>x.id===${c.id}).poster;save();render()">remove poster</button>`:""}${c.res.map((r,i)=>`<div style="margin-top:6px">${r.pos}. <input style="width:180px" value="${esc(r.name)}" data-a="rn" data-i="${c.id}" data-j="${i}"> • <input style="width:100px" placeholder="Class" value="${esc(resK(r))}" data-a="rk" data-i="${c.id}" data-j="${i}"> • <select style="width:auto" data-a="rh" data-i="${c.id}" data-j="${i}">${hsel(r.h)}</select> <button class="btn d" style="padding:2px 10px" onclick="S.comps.find(x=>x.id===${c.id}).res.splice(${i},1);save();render()">remove</button></div>`).join("")}</div>`).join("")}</div>`}
+// ===== Results: published results list with Edit (name, type, marks, positions, participants, poster) =====
+// Edits go to a draft (RED) and reach S only on "Save changes", so applyAll() never sees the editor's inputs.
+let REDIT=null,RED=null;
+function redPool(){const id=+RED.id;if(RED.type==='Group')return(S.gparts||[]).filter(g=>g.c===id).map(g=>({n:g.n,k:'',h:g.h}));const l=S.parts.filter(p=>(p.comps||[]).includes(id));return l.length?l:S.parts}
+function redOpen(id){const c=cmp(id);if(!c)return;RED={id:c.id,name:c.name,type:c.type==='Group'?'Group':'Individual',pts:(c.pts||[]).join(','),poster:c.poster||null,rows:(c.res||[]).slice().sort((a,b)=>a.pos-b.pos).map(r=>({pos:r.pos,name:r.name,k:resK(r)||'',h:r.h||''}))};REDIT=c.id;render()}
+function redCancel(){REDIT=null;RED=null;render()}
+function redRow(i,k,v){if(RED&&RED.rows[i])RED.rows[i][k]=v}
+function redPick(i,v){if(!RED||!RED.rows[i])return;const r=RED.rows[i],t=String(v).trim().toLowerCase();if(t&&RED.rows.some((x,j)=>j!==i&&String(x.name).trim().toLowerCase()===t)){alert('This participant already has a position in this competition. One participant can take only one position.');r.name='';render();return}r.name=String(v).trim();const id=+RED.id,p=RED.type==='Group'?(S.gparts||[]).find(g=>g.c===id&&String(g.n).toLowerCase()===t):S.parts.find(x=>String(x.n).toLowerCase()===t);if(p){if(p.h)r.h=p.h;if(RED.type!=='Group')r.k=p.k||''}render()}
+function redAdd(){if(!RED)return;const top=RED.rows.reduce((m,r)=>Math.max(m,+r.pos||0),0);RED.rows.push({pos:top+1,name:'',k:'',h:''});render()}
+function redDel(i){if(!RED)return;RED.rows.splice(i,1);render()}
+function redNoPoster(){if(!RED)return;RED.poster=null;render()}
+function redPoster(f){if(!f||!RED)return;const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const k=Math.min(1,1000/im.width),c=document.createElement('canvas');c.width=im.width*k;c.height=im.height*k;c.getContext('2d').drawImage(im,0,0,c.width,c.height);RED.poster=c.toDataURL('image/jpeg',.75);render()};im.src=r.result};r.readAsDataURL(f)}
+function redSave(){
+  if(!RED)return render();
+  const c=cmp(RED.id);if(!c){REDIT=null;RED=null;return render()}
+  const name=RED.name.trim();if(!name)return alert('Please enter a competition name.');
+  const seen=new Set(),res=[];
+  for(const r of RED.rows){
+    const nm=String(r.name||'').trim();if(!nm)continue;
+    const key=nm.toLowerCase();
+    if(seen.has(key))return alert('"'+nm+'" is added more than once. One participant can take only one position.');
+    seen.add(key);
+    const pos=parseInt(r.pos,10);
+    if(!(pos>=1))return alert('Position for "'+nm+'" must be 1 or more.');
+    res.push({pos:pos,name:nm,h:r.h||'',k:String(r.k||'').trim()});
+  }
+  const pts=parseM(RED.pts);
+  if(String(RED.pts).trim()&&!pts.length)return alert('Marks must be numbers separated by commas, e.g. 10,7,5.');
+  if(!res.length&&!RED.poster)return alert('Add at least one position or a poster. To remove this result completely, use Delete result.');
+  if(c.poster&&c.poster!==RED.poster){const pth=imgPath(c.poster);if(pth)PD.push(pth)}
+  c.name=name;c.type=RED.type;c.pts=pts.length?pts:null;c.res=res;
+  if(RED.poster)c.poster=RED.poster;else delete c.poster;
+  if(!c.pub)c.pub=Date.now();
+  REDIT=null;RED=null;save();render();toast('Result updated — press Update site to publish');
+}
+function redDelete(){if(!RED)return render();const id=RED.id;REDIT=null;RED=null;delComp(id)}
+function redEditor(c){
+  const grp=RED.type==='Group',pool=redPool();
+  const rows=RED.rows.map((r,i)=>`<div class="row" style="margin-bottom:8px;align-items:center"><input type="number" min="1" value="${esc(r.pos)}" title="Position" aria-label="Position" style="flex:0 0 70px;min-width:70px" onchange="redRow(${i},'pos',this.value)"><input list="red-pl" value="${esc(r.name)}" placeholder="${grp?'Group / participant name':'Participant name (type or pick)'}" aria-label="Participant" style="flex:1 1 180px;min-width:140px" onchange="redPick(${i},this.value)"><input value="${esc(r.k)}" placeholder="${grp?'Class(es) e.g. BCA 2, BA 1':'Class'}" aria-label="Class" style="flex:0 0 ${grp?190:110}px;min-width:90px" onchange="redRow(${i},'k',this.value)"><select style="width:auto" aria-label="Team" onchange="redRow(${i},'h',this.value)"><option value="">Select team</option>${hsel(r.h)}</select><button class="btn d" style="padding:2px 10px" onclick="redDel(${i})" aria-label="Remove position">×</button></div>`).join('');
+  return `<div class="card" style="margin-top:12px;background:var(--bg)">
+<div class="row" style="align-items:center"><input value="${esc(RED.name)}" placeholder="Competition name" aria-label="Competition name" style="font-weight:700;flex:1 1 220px" oninput="RED.name=this.value"><select style="width:auto" aria-label="Competition type" onchange="RED.type=this.value;render()"><option ${grp?'':'selected'}>Individual</option><option ${grp?'selected':''}>Group</option></select></div>
+<div class="row" style="margin-top:8px"><input value="${esc(RED.pts)}" placeholder="Marks (blank = default ${esc(S.pts.join(','))})" title="Custom marks for this competition, e.g. 10,7,5. Blank = default" aria-label="Marks" oninput="RED.pts=this.value"></div>
+<div class="mu" style="font-size:13px;margin:14px 0 8px"><b>Positions</b> — change a number to move someone, pick a different participant, or add and remove positions. Two people may share a number.</div>
+${rows||'<div class="mu" style="font-size:13px;margin-bottom:8px">No positions. Add one below.</div>'}
+<datalist id="red-pl">${pool.map(p=>`<option value="${esc(p.n)}">${esc(p.k?kd(p.k)+' • '+p.h:(p.h||''))}</option>`).join('')}</datalist>
+<button class="btn s" onclick="redAdd()">+ Add position</button>
+<div style="margin-top:16px"><b>Result poster</b> <span class="mu" style="font-size:12px">(optional)</span></div>
+<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:8px">${RED.poster?`<img src="${esc(RED.poster)}" alt="Current poster" style="height:90px;border-radius:8px;border:1px solid var(--bd)"><button class="btn s" style="padding:4px 14px" onclick="redNoPoster()">Remove poster</button>`:'<span class="mu" style="font-size:13px">No poster</span>'}<input type="file" accept="image/*" aria-label="Upload result poster" onchange="redPoster(this.files[0])"></div>
+<div style="margin-top:16px;display:flex;gap:8px;flex-wrap:wrap;align-items:center"><button class="btn" onclick="redSave()">Save changes</button><button class="btn s" onclick="redCancel()">Cancel</button><button class="btn d" style="margin-left:auto" onclick="cf(this,()=>redDelete())">Delete result</button></div>
+</div>`;
+}
+function redItem(c){
+  const top=(c.res||[]).slice().sort((a,b)=>a.pos-b.pos).slice(0,3).map(r=>`${r.pos}. ${esc(r.name)}`).join(' · ');
+  return `<div class="row" style="margin-top:10px;align-items:center;justify-content:space-between"><div style="min-width:0"><b>${esc(c.name)}</b> <span class="mu" style="font-size:12px">· ${c.type==='Group'?'Group':'Individual'} · Marks: ${(c.pts||S.pts).join(', ')}${c.pts?'':' (default)'} · ${(c.res||[]).length} position(s)${c.poster?' · poster':''}</span><div class="mu" style="font-size:12px;margin-top:2px">${top}</div></div><div style="display:flex;gap:8px;align-items:center"><span class="pb">Published</span><button class="btn s" style="padding:4px 14px" onclick="redOpen(${c.id})">Edit</button></div></div>`;
+}
+function redListCard(){
+  const list=pubList();
+  const items=list.map(c=>(REDIT===c.id&&RED)?redEditor(c):redItem(c)).join('');
+  return `<div class="card"><b>Published results</b> <span class="mu">(${list.length})</span><div class="mu" style="font-size:12px;margin-top:4px">Press Edit to change the name, positions, participants, marks, poster or type. Press “Update site” after saving.</div>${items||'<div class="mu" style="font-size:13px;margin:10px 0">No published results yet.</div>'}</div>`;
+}
 function galCard(){const s=S;s.gallery=s.gallery||[];return `<div class="card"><b>Gallery upload</b><br><br><input type="file" accept="image/*" multiple onchange="up(this.files)">${s.gallery.length?`<div class="grid" style="margin-top:12px">${s.gallery.map((g,i)=>`<div><img src="${g}"><button class="btn d" style="width:100%;margin-top:4px" onclick="delG(${i})">Delete</button></div>`).join("")}</div>`:""}</div>`}
 function resetCard(){return `<div class="card"><button class="btn d" onclick="cf(this,()=>{fresh();save();[0,1,2].forEach(loadBg);loadLogo();render()})">Reset all data</button></div>`}
 /* ===== Registration page: register participants to competitions (Individual / Group) ===== */
@@ -459,7 +518,7 @@ ${admPg("teams","Teams & Points","Edit each team's total points, add or remove t
 ${admPg("comp","Competitions","Create, edit and delete competitions",addCompCard()+compBulkCard()+compManageCard())}
 ${partsSection()}
 ${regSection()}
-${admPg("res","Results","Publish results and edit competition results",`<div class="ash-dash"><div>${pubCard()+compListCard()}</div><div>${resCard()}</div></div>`)}
+${admPg("res","Results","Publish results and edit competition results",`<div class="ash-dash"><div>${pubCard()+redListCard()}</div><div>${resCard()}</div></div>`)}
 ${admPg("tpl","Templates","Set the poster templates shown to visitors on Results",tplCard())}
 ${admPg("sched","Schedule","Upload or edit the OFF STAGE and ON STAGE schedules",schedCard()+onCard())}
 ${admPg("stars","Stars","Choose whether the top participants are shown to the public",starsCard())}
